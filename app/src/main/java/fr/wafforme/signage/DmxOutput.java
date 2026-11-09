@@ -52,6 +52,7 @@ class DmxOutput {
     // Fiabilité (v3.93) : envois ratés comptés, reconnexion automatique
     private int fails = 0, reconnects = 0;
     private long lastTry = 0, lastPerm = 0;
+    private final long createdAt = System.currentTimeMillis();
 
     /** Une étape d'ambiance : lyres + ruban, durée et fondu d'entrée. */
     private static final class Step {
@@ -124,6 +125,9 @@ class DmxOutput {
                 status = "autorisation USB demandée (valider sur l'écran)";
                 long now = System.currentTimeMillis();
                 if (now - lastPerm < 60000) return;     // pas plus d'une demande par minute
+                // Au démarrage, Android donne lui-même l'autorisation à l'appli par défaut de l'adaptateur :
+                // on lui laisse 25 s avant d'afficher la fenêtre (le chien de garde réessaie toutes les 10 s)
+                if (now - createdAt < 25000) { status = "adaptateur détecté, autorisation en attente"; return; }
                 lastPerm = now;
                 int fl = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
                 Intent pi = new Intent(ACTION_PERM).setPackage(ctx.getPackageName());
