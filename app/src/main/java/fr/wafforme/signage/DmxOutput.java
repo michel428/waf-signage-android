@@ -86,6 +86,7 @@ class DmxOutput {
     private int lastBeat = -1;
     private long silentSince = 0;
     private long replyAt = 0;
+    private boolean replugTried = false;
 
     DmxOutput(Context c, BleStrip.PermissionAsker asker) {
         ctx = c.getApplicationContext();
@@ -128,6 +129,18 @@ class DmxOutput {
                 // Au démarrage, Android donne lui-même l'autorisation à l'appli par défaut de l'adaptateur :
                 // on lui laisse 25 s avant d'afficher la fenêtre (le chien de garde réessaie toutes les 10 s)
                 if (now - createdAt < 25000) { status = "adaptateur détecté, autorisation en attente"; return; }
+                // Boîtier rooté : on « débranche / rebranche » l'adaptateur par logiciel. Android renvoie
+                // alors l'événement de branchement → autorisation donnée à l'appli par défaut, sans fenêtre
+                // (ou fenêtre avec la case « Toujours », au lieu de la demande qui revient à chaque démarrage).
+                if (!replugTried) {
+                    replugTried = true;
+                    lastPerm = now - 45000;   // sans root : la fenêtre classique s'affiche ~15 s plus tard
+                    new Thread(() -> {
+                        if (Root.available()) Root.run("for d in /sys/bus/usb/devices/*; do "
+                                + "[ \"$(cat $d/idVendor 2>/dev/null)\" = 0403 ] && { echo 0 > $d/authorized; sleep 1; echo 1 > $d/authorized; }; done", 15);
+                    }).start();
+                    return;
+                }
                 lastPerm = now;
                 int fl = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
                 Intent pi = new Intent(ACTION_PERM).setPackage(ctx.getPackageName());
