@@ -35,7 +35,12 @@ jobs:
         run: |
           cd "$PROJ"
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle assembleRelease -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
+          # Jusqu'à 3 essais : un téléchargement raté (dépôt Maven indisponible) ne fait plus échouer le build
+          for i in 1 2 3; do
+            gradle assembleRelease -PversionCode=${{ github.run_number }} --no-daemon && break
+            [ "$i" = 3 ] && exit 1
+            echo "Essai $i raté, nouvel essai dans 30 s…"; sleep 30
+          done
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/waf-signage.apk"
 
       - uses: actions/upload-artifact@v4
