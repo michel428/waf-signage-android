@@ -22,6 +22,7 @@ import java.net.URL;
  * Mise à jour automatique de l'appli depuis GitHub (via le serveur signage :
  * /api/app-version.php?platform=android, qui donne la dernière version publiée).
  *
+ * - Boîtier rooté : installation silencieuse par « pm install » (toutes versions).
  * - Android 12+ : installation silencieuse (après la 1re mise à jour faite par l'appli).
  * - Avant Android 12 : Android exige une confirmation → l'appli ne l'affiche pas
  *   pendant l'affichage, elle la garde pour le menu (« Installer la mise à jour »).
@@ -59,6 +60,8 @@ public class Updater {
     private static void say(Listener l, String s, String d) { if (l != null) l.onState(s, d == null ? "" : d); }
 
     static void install(Context ctx, File apk, boolean interactive) throws Exception {
+        // Boîtier rooté : installation 100 % silencieuse, quelle que soit la version d'Android
+        if (installRoot(ctx, apk)) return;
         PackageInstaller pi = ctx.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams p = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         p.setAppPackageName(ctx.getPackageName());
@@ -76,6 +79,18 @@ public class Updater {
         PendingIntent pend = PendingIntent.getBroadcast(ctx, id, i, flags);
         s.commit(pend.getIntentSender());
         s.close();
+    }
+
+    /** Installation par « pm install » en root. true = lancée (l'appli va être remplacée puis relancée). */
+    static boolean installRoot(Context ctx, File apk) {
+        if (!Root.available() || apk == null || !apk.exists()) return false;
+        String tmp = "/data/local/tmp/waf-signage-update.apk";
+        String cp = Root.run("cp '" + apk.getAbsolutePath() + "' " + tmp + " && chmod 644 " + tmp + " && echo OK", 60);
+        if (!cp.contains("OK")) return false;
+        prefs(ctx).edit().putBoolean("update_pending", false).remove("update_error").putString("update_mode", "root").apply();
+        // En arrière-plan : l'installation remplace (et arrête) l'appli, puis on la relance
+        Root.spawn("pm install -r -d " + tmp + "; sleep 3; rm -f " + tmp + "; am start -n " + ctx.getPackageName() + "/.MainActivity");
+        return true;
     }
 
     static String get(String url) throws Exception {

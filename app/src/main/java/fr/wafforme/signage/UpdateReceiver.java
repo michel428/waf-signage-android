@@ -20,8 +20,15 @@ public class UpdateReceiver extends BroadcastReceiver {
                     try { ctx.startActivity(confirm); } catch (Throwable ignored) {}
                 }
             } else {
-                // Pendant l'affichage : on n'interrompt pas, on attend le menu
-                Updater.prefs(ctx).edit().putBoolean("update_pending", true).apply();
+                // Pendant l'affichage : root si possible, sinon on attend le menu
+                final Context app = ctx.getApplicationContext();
+                final PendingResult pr = goAsync();
+                new Thread(() -> {
+                    try {
+                        java.io.File apk = new java.io.File(app.getCacheDir(), "waf-signage-update.apk");
+                        if (!Updater.installRoot(app, apk)) Updater.prefs(app).edit().putBoolean("update_pending", true).apply();
+                    } finally { pr.finish(); }
+                }).start();
             }
         } else if (status == PackageInstaller.STATUS_SUCCESS) {
             Updater.prefs(ctx).edit().putBoolean("update_pending", false).remove("update_error").apply();

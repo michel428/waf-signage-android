@@ -415,7 +415,7 @@ public class MainActivity extends Activity {
     class Bridge {
         @JavascriptInterface public String baseUrl()   { return BASE; }
         @JavascriptInterface public String version()   { return BuildConfig.VERSION_NAME; }
-        @JavascriptInterface public String device()    { return Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE; }
+        @JavascriptInterface public String device()    { return Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE + " · IP " + localIp(); }
         @JavascriptInterface public String slug()      { return prefs.getString("slug", ""); }
         @JavascriptInterface public String label()     { return prefs.getString("label", ""); }
 
@@ -532,6 +532,7 @@ public class MainActivity extends Activity {
                         }
                     }
                     o.put("ip", ips);
+                    o.put("root", Root.available() ? "oui" : "non");
                 } catch (Throwable ignored) {}
                 try {
                     android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -621,7 +622,11 @@ public class MainActivity extends Activity {
                     return;
                 }
             } catch (Throwable ignored) {}
-            appRestart();
+            // Boîtier rooté : vrai redémarrage, propre (écriture des réglages sur disque avant)
+            new Thread(() -> {
+                if (Root.available()) Root.spawn("sync; sleep 2; svc power reboot || reboot");
+                else appRestart();
+            }).start();
         }
         /** Mise à jour lancée à distance : silencieuse si possible, sinon proposée dans le menu. */
         @JavascriptInterface public void updateNow() { Updater.run(MainActivity.this, false, null); }
@@ -653,6 +658,18 @@ public class MainActivity extends Activity {
                     tryStart(new Intent(Settings.ACTION_SECURITY_SETTINGS));
             });
         }
+    }
+
+    /** Première adresse IPv4 locale (Wi-Fi ou câble), « ? » si aucune. */
+    static String localIp() {
+        try {
+            for (java.net.NetworkInterface ni : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (java.net.InetAddress a : java.util.Collections.list(ni.getInetAddresses()))
+                    if (a instanceof java.net.Inet4Address && !a.isLoopbackAddress()) return a.getHostAddress();
+            }
+        } catch (Throwable ignored) {}
+        return "?";
     }
 
     private static String read(InputStream in) throws java.io.IOException {

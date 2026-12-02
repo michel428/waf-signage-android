@@ -25,7 +25,8 @@ jobs:
 
       - name: Trouver le projet
         run: |
-          DIR=$(dirname "$(find . -name settings.gradle -not -path '*/node_modules/*' | head -1)")
+          # Le projet à la racine du dépôt en priorité (un ancien double existe dans waf-signage-android/)
+          if [ -f ./settings.gradle ]; then DIR=.; else DIR=$(dirname "$(find . -name settings.gradle -not -path '*/node_modules/*' | head -1)"); fi
           echo "Projet trouvé dans : $DIR"
           ls -la "$DIR"
           echo "PROJ=$DIR" >> $GITHUB_ENV
