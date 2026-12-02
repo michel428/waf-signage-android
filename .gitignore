@@ -11,3 +11,4 @@ waf-signage-android/
 # Outils ADB téléchargés par outils/MAJ-BOX.bat
 outils/platform-tools/
 outils/_tmp/
+outils/annuler-optimisation.txt

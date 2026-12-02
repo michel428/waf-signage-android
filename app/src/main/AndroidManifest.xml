@@ -101,5 +101,18 @@
         <receiver
             android:name=".UpdateReceiver"
             android:exported="false" />
+        <!-- Valide la demande d'accès à l'adaptateur USB-DMX (activé par OPTIMISER-BOX.bat) -->
+        <service
+            android:name=".UsbAutoAccept"
+            android:label="WAF Signage — autorisation USB"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/usb_auto_accept" />
+        </service>
     </application>
 </manifest>

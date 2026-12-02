@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">WAF Signage</string>
+    <string name="usb_auto_accept_desc">Valide automatiquement l\'accès de WAF Signage à l\'adaptateur USB-DMX des lumières.</string>
 </resources>
